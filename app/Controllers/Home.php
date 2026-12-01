@@ -7,6 +7,14 @@ use App\Models\MarketplaceModel;
 
 class Home extends BaseController
 {
+    public function welcome(): \CodeIgniter\HTTP\ResponseInterface
+    {
+        return $this->response
+            ->setStatusCode(200)
+            ->setHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->setBody('Selamat Datang di Emak emak sebatam. ini pesan dari API');
+    }
+
     public function index(): \CodeIgniter\HTTP\ResponseInterface
     {
         $market = new MarketplaceModel();

@@ -4,6 +4,7 @@ use CodeIgniter\Router\RouteCollection;
 
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
+$routes->get('api/welcome', 'Home::welcome');
 
 $routes->get('daftar', 'Account::registrationForm');
 $routes->post('daftar', 'Account::register');
