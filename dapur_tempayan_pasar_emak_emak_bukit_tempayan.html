@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dapur Tempayan - Pasar Emak-Emak Bukit Tempayan, Batam</title>
+    
+    <!-- Google Fonts: Plus Jakarta Sans untuk keterbacaan super jelas dan ramah -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Alpine.js untuk Interaktivitas Reaktif (Selaras dengan Arsitektur CI4) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        terracotta: {
+                            50: '#FFF5F0',
+                            100: '#FFE6D9',
+                            200: '#FFCCB3',
+                            500: '#E85D2A',
+                            600: '#D14817',
+                            700: '#AD3810',
+                        },
+                        pandan: {
+                            50: '#F0FDF4',
+                            100: '#DCFCE7',
+                            500: '#16A34A',
+                            600: '#15803D',
+                            700: '#166534',
+                        },
+                        cream: '#FAF7F2'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Sembunyikan scrollbar horizontal namun tetap bisa di-scroll */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        body {
+            background-color: #EAE5DC;
+            -webkit-tap-highlight-color: transparent;
+        }
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="antialiased text-stone-800 flex justify-center min-h-screen">
+
+    <!-- Container Mobile-First PWA (Maksimal lebar HP agar nyaman di desktop & full-width di HP) -->
+    <div x-data="dapurApp()" x-init="initApp()" class="w-full max-w-md bg-cream min-h-screen shadow-2xl relative flex flex-col pb-24 overflow-x-hidden">
+
+        <!-- ==================== TOP STICKY HEADER ==================== -->
+        <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200 px-4 pt-3 pb-2.5 shadow-sm">
+            <!-- Baris Atas: Brand & Saklar Mode Cepat -->
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2">
+                    <div class="w-9 h-9 rounded-xl bg-terracotta-500 flex items-center justify-center text-white shadow-sm shrink-0">
+                        <!-- Icon Panci / Masakan SVG -->
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M5 10v7a3 3 0 003 3h8a3 3 0 003-3v-7M9 10V7a3 3 0 016 0v3M2 10h2M20 10h2" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="font-extrabold text-base leading-tight text-stone-900 tracking-tight">Dapur Tempayan</h1>
+                        <p class="text-[11px] font-medium text-pandan-600 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-pandan-500 animate-pulse"></span>
+                            Kel. Bukit Tempayan, Batam
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Saklar Peran Cepat (Pembeli <-> Penjual) -->
+                <div class="bg-stone-100 p-1 rounded-xl flex items-center border border-stone-200">
+                    <button 
+                        @click="switchMode('buyer')"
+                        :class="roleMode === 'buyer' ? 'bg-terracotta-500 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1">
+                        <span>🛍️ Belanja</span>
+                    </button>
+                    <button 
+                        @click="switchMode('seller')"
+                        :class="roleMode === 'seller' ? 'bg-pandan-600 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 relative">
+                        <span>👩‍🍳 Lapakku</span>
+                        <span x-show="pendingSellerOrdersCount > 0" x-text="pendingSellerOrdersCount" class="ml-0.5 bg-amber-400 text-stone-950 text-[10px] font-extrabold px-1.5 rounded-full"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Baris Lokasi Aktif Warga (Bisa diganti antar perumahan Bukit Tempayan) -->
+            <button @click="showLocationModal = true" class="w-full flex items-center justify-between bg-terracotta-50 hover:bg-terracotta-100/80 border border-terracotta-200/80 rounded-xl px-3 py-2 text-left transition">
+                <div class="flex items-center gap-2 min-w-0">
+                    <svg class="w-4 h-4 text-terracotta-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                    </svg>
+                    <div class="truncate">
+                        <span class="text-[11px] text-stone-500 block leading-none">Lokasi Antar / Warga:</span>
+                        <span class="text-xs font-bold text-stone-900 truncate block mt-0.5" x-text="userProfile.housing + ' • ' + userProfile.block"></span>
+                    </div>
+                </div>
+                <span class="text-xs font-bold text-terracotta-600 shrink-0 ml-2 underline">Ganti</span>
+            </button>
+        </header>
+
+        <!-- ==================== TOAST NOTIFICATION (Anti-Alert) ==================== -->
+        <div x-show="toast.show" x-transition.opacity.duration.300ms x-cloak
+             class="fixed top-28 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm bg-stone-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-stone-700">
+            <span class="text-xl" x-text="toast.icon"></span>
+            <p class="text-sm font-medium leading-snug" x-text="toast.message"></p>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!--                        MODE PEMBELI (WARGA)                           -->
+        <!-- ===================================================================== -->
+        <main x-show="roleMode === 'buyer'" class="flex-1">
+
+            <!-- SUB-TAB: KATALOG MENU HARI INI -->
+            <div x-show="buyerTab === 'home'" class="px-4 pt-3 space-y-4">
+                
+                <!-- Banner Info Warga Hari Ini -->
+                <div class="bg-gradient-to-r from-terracotta-600 to-amber-600 rounded-2xl p-4 text-white shadow-md relative overflow-hidden">
+                    <div class="relative z-10 max-w-[82%]">
+                        <span class="inline-block bg-white/20 backdrop-blur-sm text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1.5">
+                            📢 Info Warga Bukit Tempayan
+                        </span>
+                        <h2 class="font-extrabold text-base leading-snug">Ongkir Tetangga Cuma Rp 3.000!</h2>
+                        <p class="text-xs text-orange-50 mt-1 leading-relaxed">Atau <strong>Ambil Sendiri (Gratis)</strong> langsung ke rumah emak penjual se-Bukit Tempayan.</p>
+                    </div>
+                    <div class="absolute -right-3 -bottom-4 text-6xl opacity-25 select-none">🍲</div>
+                </div>
+
+                <!-- Pencarian Cepat -->
+                <div class="relative">
+                    <input type="text" x-model="searchQuery" placeholder="Cari rendang, pempek, atau nama dapur..." 
+                           class="w-full h-12 pl-11 pr-10 bg-white border-2 border-stone-200 focus:border-terracotta-500 rounded-2xl text-sm font-medium text-stone-800 placeholder-stone-400 focus:outline-none shadow-sm transition">
+                    <svg class="w-5 h-5 text-stone-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <button x-show="searchQuery.length > 0" @click="searchQuery = ''" class="absolute right-3 top-3 text-stone-400 hover:text-stone-700 p-1">
+                        ✕
+                    </button>
+                </div>
+
+                <!-- Filter Kategori Horizontal -->
+                <div>
+                    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                        <template x-for="cat in categories" :key="cat.id">
+                            <button @click="selectedCategory = cat.id"
+                                    :class="selectedCategory === cat.id 
+                                        ? 'bg-stone-900 text-white border-stone-900 shadow-sm' 
+                                        : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'"
+                                    class="px-3.5 py-2.5 rounded-xl border text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition shrink-0">
+                                <span x-text="cat.icon" class="text-sm"></span>
+                                <span x-text="cat.name"></span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Header Section Menu Hari Ini -->
+                <div class="flex items-center justify-between pt-1">
+                    <div>
+                        <h3 class="font-extrabold text-lg text-stone-900">Menu Hari Ini</h3>
+                        <p class="text-xs text-stone-500">Masakan hangat & cemilan buatan tetangga</p>
+                    </div>
+                    <span class="text-xs font-bold bg-pandan-100 text-pandan-700 px-2.5 py-1 rounded-lg" x-text="filteredProducts.length + ' Menu'"></span>
+                </div>
+
+                <!-- Daftar / Grid Kartu Produk -->
+                <div class="grid grid-cols-1 gap-4 pb-6">
+                    <template x-for="product in filteredProducts" :key="product.id">
+                        <div class="bg-white rounded-2xl border border-stone-200/90 shadow-sm overflow-hidden flex flex-col transition hover:shadow-md"
+                             :class="{'opacity-75': product.daily_stock === 0 || !isProductShopOpen(product)}">
+                            
+                            <!-- Gambar & Badge Status -->
+                            <div class="relative h-44 bg-stone-200 cursor-pointer" @click="openProductModal(product)">
+                                <img :src="product.image_url" :alt="product.name"
+                                     onerror="this.src='https://placehold.co/600x400/E85D2A/FFFFFF?text=Masakan+Rumahan'"
+                                     class="w-full h-full object-cover">
+                                
+                                <!-- Badge Kiri Atas: Ready / PO / Habis -->
+                                <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                                    <template x-if="!isProductShopOpen(product)">
+                                        <span class="bg-stone-800/95 text-white text-xs font-extrabold px-3 py-1 rounded-lg shadow">
+                                            🔒 Lapak Tutup
+                                        </span>
+                                    </template>
+                                    <template x-if="isProductShopOpen(product) && product.daily_stock === 0">
+                                        <span class="bg-red-600 text-white text-xs font-extrabold px-3 py-1 rounded-lg shadow">
+                                            Habis Terjual
+                                        </span>
+                                    </template>
+                                    <template x-if="isProductShopOpen(product) && product.daily_stock > 0 && product.order_type === 'READY'">
+                                        <span class="bg-pandan-600 text-white text-xs font-extrabold px-3 py-1 rounded-lg shadow flex items-center gap-1">
+                                            ✓ Ready Sekarang
+                                        </span>
+                                    </template>
+                                    <template x-if="isProductShopOpen(product) && product.daily_stock > 0 && product.order_type === 'PRE_ORDER'">
+                                        <span class="bg-amber-500 text-stone-950 text-xs font-extrabold px-3 py-1 rounded-lg shadow flex items-center gap-1">
+                                            ⏰ <span x-text="product.ready_time"></span>
+                                        </span>
+                                    </template>
+                                </div>
+
+                                <!-- Badge Kanan Bawah: Sisa Porsi -->
+                                <div x-show="product.daily_stock > 0 && isProductShopOpen(product)" 
+                                     class="absolute bottom-2.5 right-2.5 bg-stone-900/85 backdrop-blur-sm text-white text-xs font-bold px-2.5 py-1 rounded-lg">
+                                    Sisa <span class="text-amber-300 font-extrabold" x-text="product.daily_stock"></span> porsi
+                                </div>
+                            </div>
+
+                            <!-- Informasi Produk & Tombol Pesan -->
+                            <div class="p-3.5 flex-1 flex flex-col justify-between">
+                                <div>
+                                    <!-- Info Penjual & Blok -->
+                                    <div class="flex items-center gap-1.5 text-xs font-semibold text-terracotta-600 mb-1">
+                                        <span>👩‍🍳</span>
+                                        <span x-text="product.shop_name"></span>
+                                        <span>•</span>
+                                        <span class="text-stone-500" x-text="product.shop_location"></span>
+                                    </div>
+
+                                    <!-- Nama Masakan -->
+                                    <h4 @click="openProductModal(product)" class="font-extrabold text-base text-stone-900 leading-snug cursor-pointer hover:text-terracotta-600" x-text="product.name"></h4>
+                                    <p class="text-xs text-stone-500 line-clamp-2 mt-1 leading-relaxed" x-text="product.description"></p>
+                                </div>
+
+                                <!-- Harga & Tombol + Pesan -->
+                                <div class="flex items-center justify-between mt-3.5 pt-3 border-t border-stone-100">
+                                    <div>
+                                        <span class="text-[11px] text-stone-400 block">Harga per porsi</span>
+                                        <span class="font-extrabold text-lg text-stone-900" x-text="formatRupiah(product.price)"></span>
+                                    </div>
+
+                                    <button @click="openProductModal(product)"
+                                            :disabled="product.daily_stock === 0 || !isProductShopOpen(product)"
+                                            :class="(product.daily_stock === 0 || !isProductShopOpen(product))
+                                                ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                                                : 'bg-terracotta-500 hover:bg-terracotta-600 active:scale-95 text-white shadow-sm'"
+                                            class="h-12 px-5 rounded-xl font-extrabold text-sm flex items-center gap-1.5 transition">
+                                        <span x-text="(product.daily_stock === 0 || !isProductShopOpen(product)) ? 'Tidak Tersedia' : '+ Pesan'"></span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- State Kosong Jika Pencarian Tidak Ditemukan -->
+                    <div x-show="filteredProducts.length === 0" class="text-center py-12 bg-white rounded-2xl border border-stone-200 px-4">
+                        <div class="text-4xl mb-2">🍽️</div>
+                        <h4 class="font-bold text-stone-800 text-base">Menu tidak ditemukan</h4>
+                        <p class="text-xs text-stone-500 mt-1">Coba kata kunci lain atau pilih kategori "Semua".</p>
+                        <button @click="searchQuery = ''; selectedCategory = 'all'" class="mt-4 bg-terracotta-100 text-terracotta-700 font-bold text-xs px-4 py-2.5 rounded-xl">
+                            Reset Pencarian
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-TAB: PESANAN SAYA (RIWAYAT & STATUS AKTIF PEMBELI) -->
+            <div x-show="buyerTab === 'orders'" class="px-4 pt-4 space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="font-extrabold text-lg text-stone-900">Pesanan Saya</h2>
+                        <p class="text-xs text-stone-500">Pantau status masakan pesanan bunda</p>
+                    </div>
+                    <button @click="buyerTab = 'home'" class="text-xs font-bold text-terracotta-600 bg-terracotta-50 px-3 py-2 rounded-xl">
+                        + Jajan Lagi
+                    </button>
+                </div>
+
+                <div class="space-y-3.5 pb-6">
+                    <template x-for="order in orders" :key="order.id">
+                        <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-3">
+                            <!-- Header Order -->
+                            <div class="flex items-start justify-between gap-2 border-b border-stone-100 pb-2.5">
+                                <div>
+                                    <span class="text-[11px] font-bold text-stone-400" x-text="order.order_code + ' • ' + order.time"></span>
+                                    <h4 class="font-extrabold text-sm text-stone-900 mt-0.5" x-text="order.shop_name"></h4>
+                                </div>
+                                <!-- Badge Status Dinamis -->
+                                <span :class="getStatusBadgeClass(order.status)"
+                                      class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg whitespace-nowrap"
+                                      x-text="getStatusLabel(order.status)">
+                                </span>
+                            </div>
+
+                            <!-- Daftar Item -->
+                            <div class="space-y-1.5">
+                                <template x-for="item in order.items" :key="item.product_id">
+                                    <div class="flex justify-between text-xs">
+                                        <span class="text-stone-700 font-medium">
+                                            <strong x-text="item.qty + 'x'"></strong> <span x-text="item.name"></span>
+                                        </span>
+                                        <span class="font-bold text-stone-800" x-text="formatRupiah(item.price * item.qty)"></span>
+                                    </div>
+                                </template>
+                                <div x-show="order.notes" class="bg-amber-50 border border-amber-200/70 rounded-lg px-2.5 py-1.5 text-[11px] text-amber-900">
+                                    <strong>Catatan:</strong> "<span x-text="order.notes"></span>"
+                                </div>
+                            </div>
+
+                            <!-- Info Antar & Total -->
+                            <div class="pt-2.5 border-t border-stone-100 flex items-center justify-between text-xs">
+                                <div class="text-stone-500">
+                                    <span x-text="order.delivery_method === 'PICKUP' ? '🚶 Ambil Sendiri' : '🛵 Diantar Kurir'"></span>
+                                    • <span class="font-semibold" x-text="order.payment_method === 'COD' ? 'COD' : 'QRIS/Transfer'"></span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-[11px] text-stone-400 block">Total Bayar</span>
+                                    <span class="font-extrabold text-sm text-terracotta-600" x-text="formatRupiah(order.total_amount)"></span>
+                                </div>
+                            </div>
+
+                            <!-- Tombol Lihat Pesan WA / Konfirmasi Terima -->
+                            <div class="flex gap-2 pt-1">
+                                <button @click="openWaPreview(order)" class="flex-1 h-10 bg-pandan-50 hover:bg-pandan-100 text-pandan-700 border border-pandan-200 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+                                    <span>💬 Lihat Struk WA</span>
+                                </button>
+                                <button x-show="order.status === 'READY_OR_DELIVERING'" 
+                                        @click="updateOrderStatus(order.id, 'COMPLETED')"
+                                        class="flex-1 h-10 bg-terracotta-500 text-white rounded-xl text-xs font-bold">
+                                    ✓ Pesanan Diterima
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- ===================================================================== -->
+        <!--                   MODE PENJUAL (LAPAK SAYA - MAMA RINA)               -->
+        <!-- ===================================================================== -->
+        <main x-show="roleMode === 'seller'" x-cloak class="flex-1 px-4 pt-4 space-y-4">
+            
+            <!-- Kartu Header Toko & Saklar Besar BUKA / TUTUP -->
+            <div class="bg-white rounded-2xl border-2 p-4 shadow-sm transition-colors"
+                 :class="sellerShop.is_open ? 'border-pandan-500' : 'border-stone-300'">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Lapak Warga</span>
+                        <h2 class="font-extrabold text-lg text-stone-900" x-text="sellerShop.shop_name"></h2>
+                        <p class="text-xs text-stone-500" x-text="sellerShop.location"></p>
+                    </div>
+                    <button @click="showQrisModal = true" class="bg-stone-100 hover:bg-stone-200 text-stone-800 px-3 py-2 rounded-xl text-xs font-bold border border-stone-200 flex items-center gap-1.5">
+                        <span>💳 QRIS & Rek</span>
+                    </button>
+                </div>
+
+                <!-- Saklar Besar Status Lapak -->
+                <div class="mt-4 pt-3.5 border-t border-stone-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-bold text-stone-600 block">Status Lapak Hari Ini:</span>
+                        <span class="text-sm font-extrabold" 
+                              :class="sellerShop.is_open ? 'text-pandan-600' : 'text-red-600'"
+                              x-text="sellerShop.is_open ? '🟢 BUKA (Menerima Pesanan)' : '🔴 TUTUP (Sementara Libur)'"></span>
+                    </div>
+                    <button @click="toggleShopOpen()"
+                            :class="sellerShop.is_open ? 'bg-pandan-600' : 'bg-stone-300'"
+                            class="w-16 h-9 rounded-full p-1 transition-colors duration-200 flex items-center shrink-0">
+                        <div :class="sellerShop.is_open ? 'translate-x-7' : 'translate-x-0'"
+                             class="w-7 h-7 bg-white rounded-full shadow-md transform transition-transform duration-200"></div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Ringkasan Omzet Hari Ini & Pesanan Masuk -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-pandan-600 text-white rounded-2xl p-3.5 shadow-sm">
+                    <span class="text-xs text-pandan-100 font-medium block">Omzet Hari Ini</span>
+                    <span class="font-extrabold text-lg mt-1 block" x-text="formatRupiah(sellerDailyRevenue)"></span>
+                    <span class="text-[11px] text-pandan-100 mt-1 block">Dari pesanan aktif & selesai</span>
+                </div>
+                <div class="bg-white border border-stone-200 rounded-2xl p-3.5 shadow-sm">
+                    <span class="text-xs text-stone-500 font-medium block">Pesanan Masuk</span>
+                    <span class="font-extrabold text-2xl text-stone-900 mt-0.5 block" x-text="sellerOrders.length + ' Order'"></span>
+                    <span class="text-[11px] font-bold text-terracotta-600 mt-1 block" x-text="pendingSellerOrdersCount + ' perlu diproses'"></span>
+                </div>
+            </div>
+
+            <!-- Sub-Navigasi Penjual (Pesanan Masuk vs Kelola Menu) -->
+            <div class="grid grid-cols-2 gap-2 bg-stone-200/80 p-1 rounded-xl">
+                <button @click="sellerTab = 'orders'"
+                        :class="sellerTab === 'orders' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'"
+                        class="h-11 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+                    <span>📋 Pesanan Masuk</span>
+                    <span x-show="pendingSellerOrdersCount > 0" x-text="pendingSellerOrdersCount" class="bg-terracotta-500 text-white text-[10px] px-1.5 py-0.5 rounded-full"></span>
+                </button>
+                <button @click="sellerTab = 'menu'"
+                        :class="sellerTab === 'menu' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'"
+                        class="h-11 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+                    <span>🍳 Kelola Menu</span>
+                </button>
+            </div>
+
+            <!-- TAB PENJUAL 1: DAFTAR PESANAN MASUK -->
+            <div x-show="sellerTab === 'orders'" class="space-y-3 pb-6">
+                <template x-for="order in sellerOrders" :key="order.id">
+                    <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-extrabold text-sm text-stone-900" x-text="order.buyer_name"></span>
+                                    <span class="text-[11px] bg-stone-100 text-stone-600 font-bold px-2 py-0.5 rounded" x-text="order.order_code"></span>
+                                </div>
+                                <p class="text-xs text-stone-500 mt-0.5" x-text="'📍 ' + order.delivery_address"></p>
+                            </div>
+                            <span :class="getStatusBadgeClass(order.status)"
+                                  class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg"
+                                  x-text="getStatusLabel(order.status)"></span>
+                        </div>
+
+                        <!-- Rincian Masakan -->
+                        <div class="bg-stone-50 rounded-xl p-3 space-y-1.5 border border-stone-100">
+                            <template x-for="item in order.items" :key="item.product_id">
+                                <div class="flex justify-between text-xs font-bold text-stone-800">
+                                    <span><span class="text-terracotta-600" x-text="item.qty + 'x'"></span> <span x-text="item.name"></span></span>
+                                    <span x-text="formatRupiah(item.price * item.qty)"></span>
+                                </div>
+                            </template>
+                            <div x-show="order.notes" class="text-xs text-amber-800 bg-amber-100/70 px-2 py-1 rounded mt-1">
+                                📝 Catatan: <strong x-text="order.notes"></strong>
+                            </div>
+                        </div>
+
+                        <!-- Info Pembayaran & Total -->
+                        <div class="flex items-center justify-between text-xs pt-1">
+                            <div>
+                                <span class="font-bold px-2 py-1 rounded bg-blue-50 text-blue-700" 
+                                      x-text="order.delivery_method === 'PICKUP' ? '🚶 Ambil di Rumah' : '🛵 Antar Kurir'"></span>
+                                <span class="font-bold ml-1 text-stone-600" x-text="'• ' + order.payment_method"></span>
+                            </div>
+                            <span class="font-extrabold text-base text-stone-900" x-text="formatRupiah(order.total_amount)"></span>
+                        </div>
+
+                        <!-- Tombol Aksi Perubahan Status (State Machine) -->
+                        <div class="pt-2 border-t border-stone-100 flex gap-2">
+                            <template x-if="order.status === 'PENDING'">
+                                <button @click="updateOrderStatus(order.id, 'PREPARING')"
+                                        class="flex-1 h-12 bg-terracotta-500 hover:bg-terracotta-600 text-white font-extrabold text-xs rounded-xl shadow-sm">
+                                    👩‍🍳 Terima & Masak Sekarang
+                                </button>
+                            </template>
+                            <template x-if="order.status === 'PREPARING'">
+                                <button @click="updateOrderStatus(order.id, 'READY_OR_DELIVERING')"
+                                        class="flex-1 h-12 bg-amber-500 hover:bg-amber-600 text-stone-950 font-extrabold text-xs rounded-xl shadow-sm">
+                                    🔔 Siap Diambil / Diantar (Kirim WA)
+                                </button>
+                            </template>
+                            <template x-if="order.status === 'READY_OR_DELIVERING'">
+                                <button @click="updateOrderStatus(order.id, 'COMPLETED')"
+                                        class="flex-1 h-12 bg-pandan-600 hover:bg-pandan-700 text-white font-extrabold text-xs rounded-xl shadow-sm">
+                                    ✅ Tandai Selesai & Lunas
+                                </button>
+                            </template>
+                            <template x-if="order.status === 'COMPLETED'">
+                                <div class="w-full text-center py-2 text-xs font-bold text-pandan-700 bg-pandan-50 rounded-xl">
+                                    ✓ Transaksi Selesai
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- TAB PENJUAL 2: KELOLA MENU HARI INI (1-CLICK RE-LIST & TAMBAH MENU) -->
+            <div x-show="sellerTab === 'menu'" class="space-y-3 pb-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="font-extrabold text-base text-stone-900">Daftar Menu Lapak</h3>
+                        <p class="text-[11px] text-stone-500">Atur stok porsi atau jual lagi menu kemarin</p>
+                    </div>
+                    <button @click="showAddMenuModal = true" class="h-11 px-3.5 bg-terracotta-500 hover:bg-terracotta-600 text-white font-extrabold text-xs rounded-xl shadow-sm flex items-center gap-1">
+                        <span>+ Tambah Menu</span>
+                    </button>
+                </div>
+
+                <!-- List Produk Milik Penjual -->
+                <div class="space-y-3">
+                    <template x-for="item in sellerProducts" :key="item.id">
+                        <div class="bg-white rounded-2xl border border-stone-200 p-3.5 shadow-sm flex gap-3">
+                            <img :src="item.image_url" class="w-20 h-20 rounded-xl object-cover shrink-0 bg-stone-100">
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-start justify-between gap-1">
+                                    <h4 class="font-extrabold text-sm text-stone-900 truncate" x-text="item.name"></h4>
+                                    <span :class="item.daily_stock > 0 ? 'bg-pandan-100 text-pandan-700' : 'bg-stone-100 text-stone-500'"
+                                          class="text-[10px] font-extrabold px-2 py-0.5 rounded shrink-0"
+                                          x-text="item.daily_stock > 0 ? 'Aktif' : 'Stok 0'"></span>
+                                </div>
+                                <p class="text-xs font-extrabold text-terracotta-600 mt-0.5" x-text="formatRupiah(item.price)"></p>
+
+                                <!-- Kontrol Stok Cepat & Tombol "Jual Lagi Hari Ini" -->
+                                <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-stone-100">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[11px] text-stone-500">Stok:</span>
+                                        <button @click="adjustProductStock(item.id, -1)" class="w-7 h-7 rounded-lg bg-stone-100 font-extrabold text-stone-700 hover:bg-stone-200">-</button>
+                                        <span class="font-extrabold text-sm w-6 text-center" x-text="item.daily_stock"></span>
+                                        <button @click="adjustProductStock(item.id, 1)" class="w-7 h-7 rounded-lg bg-stone-100 font-extrabold text-stone-700 hover:bg-stone-200">+</button>
+                                    </div>
+
+                                    <!-- Fitur Re-list 1 Klik Jika Stok Habis / Menu Kemarin -->
+                                    <button x-show="item.daily_stock === 0"
+                                            @click="relistProductToday(item.id)"
+                                            class="bg-amber-400 hover:bg-amber-500 text-stone-950 font-extrabold text-[11px] px-2.5 py-1.5 rounded-lg shadow-sm">
+                                        🔄 Jual Lagi (+10)
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== FLOATING CART BAR (MODE PEMBELI) ==================== -->
+        <div x-show="roleMode === 'buyer' && cart.items.length > 0" x-transition x-cloak
+             class="fixed bottom-20 left-1/2 -translate-x-1/2 w-[92%] max-w-[410px] z-30">
+            <button @click="showCartModal = true" 
+                    class="w-full h-14 bg-pandan-600 hover:bg-pandan-700 text-white rounded-2xl px-4 shadow-xl flex items-center justify-between border border-pandan-500 transition active:scale-[0.99]">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white text-pandan-700 font-extrabold text-sm w-8 h-8 rounded-xl flex items-center justify-center" x-text="cartTotalQty"></div>
+                    <div class="text-left">
+                        <span class="text-[11px] text-pandan-100 block leading-none" x-text="cart.shop_name"></span>
+                        <span class="font-extrabold text-sm">Lihat Keranjang & Checkout</span>
+                    </div>
+                </div>
+                <span class="font-extrabold text-base" x-text="formatRupiah(cartSubtotal)"></span>
+            </button>
+        </div>
+
+        <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-stone-200 px-3 py-2 flex items-center justify-around z-30">
+            <button @click="roleMode = 'buyer'; buyerTab = 'home'"
+                    :class="roleMode === 'buyer' && buyerTab === 'home' ? 'text-terracotta-600' : 'text-stone-400 hover:text-stone-600'"
+                    class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+                <span class="text-[11px] font-extrabold mt-0.5">Menu Hari Ini</span>
+            </button>
+
+            <button @click="roleMode = 'buyer'; buyerTab = 'orders'"
+                    :class="roleMode === 'buyer' && buyerTab === 'orders' ? 'text-terracotta-600' : 'text-stone-400 hover:text-stone-600'"
+                    class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition relative">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                </svg>
+                <span class="text-[11px] font-extrabold mt-0.5">Pesanan Saya</span>
+                <span x-show="activeBuyerOrdersCount > 0" x-text="activeBuyerOrdersCount" 
+                      class="absolute top-0.5 right-3 bg-terracotta-500 text-white text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center"></span>
+            </button>
+
+            <button @click="roleMode = 'seller'"
+                    :class="roleMode === 'seller' ? 'text-pandan-600' : 'text-stone-400 hover:text-stone-600'"
+                    class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition relative">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                </svg>
+                <span class="text-[11px] font-extrabold mt-0.5">Lapak Saya</span>
+                <span x-show="pendingSellerOrdersCount > 0" x-text="pendingSellerOrdersCount" 
+                      class="absolute top-0.5 right-3 bg-amber-500 text-stone-950 text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center"></span>
+            </button>
+        </nav>
+
+        <!-- ===================================================================== -->
+        <!--                             MODALS / DRAWERS                          -->
+        <!-- ===================================================================== -->
+
+        <!-- 1. MODAL GANTI LOKASI PERUMAHAN BUKIT TEMPAYAN -->
+        <div x-show="showLocationModal" x-cloak class="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+            <div @click.away="showLocationModal = false" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-extrabold text-lg text-stone-900">Pilih Lokasi Perumahan</h3>
+                    <button @click="showLocationModal = false" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+                </div>
+                <p class="text-xs text-stone-500">Pilih komplek/perumahan di Kelurahan Bukit Tempayan, Batu Aji:</p>
+                
+                <div class="space-y-2 max-h-60 overflow-y-auto">
+                    <template x-for="complex in housingComplexes" :key="complex">
+                        <button @click="userProfile.housing = complex"
+                                :class="userProfile.housing === complex ? 'border-terracotta-500 bg-terracotta-50 text-terracotta-700' : 'border-stone-200 text-stone-700'"
+                                class="w-full p-3.5 rounded-xl border-2 text-left text-sm font-bold flex items-center justify-between transition">
+                            <span x-text="complex"></span>
+                            <span x-show="userProfile.housing === complex">✓</span>
+                        </button>
+                    </template>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-stone-600 block mb-1">Nomor Blok / Rumah</label>
+                    <input type="text" x-model="userProfile.block" class="w-full h-12 px-3.5 rounded-xl border-2 border-stone-200 text-sm font-bold focus:border-terracotta-500 focus:outline-none">
+                </div>
+
+                <button @click="showLocationModal = false; showToast('📍', 'Lokasi diperbarui ke ' + userProfile.housing)" 
+                        class="w-full h-12 bg-terracotta-500 text-white font-extrabold rounded-xl text-sm shadow">
+                    Simpan Lokasi Saya
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. MODAL DETAIL PRODUK & TAMBAH CATATAN -->
+        <div x-show="selectedProduct !== null" x-cloak class="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+            <div @click.away="selectedProduct = null" x-if="selectedProduct" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col">
+                <div class="relative h-52 bg-stone-200 shrink-0">
+                    <img :src="selectedProduct.image_url" class="w-full h-full object-cover">
+                    <button @click="selectedProduct = null" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 text-stone-900 font-extrabold shadow">✕</button>
+                </div>
+
+                <div class="p-5 overflow-y-auto space-y-4">
+                    <div>
+                        <span class="text-xs font-bold text-terracotta-600" x-text="'👩‍🍳 ' + selectedProduct.shop_name + ' (' + selectedProduct.shop_location + ')'"></span>
+                        <h3 class="font-extrabold text-xl text-stone-900 mt-0.5" x-text="selectedProduct.name"></h3>
+                        <p class="font-extrabold text-lg text-pandan-600 mt-1" x-text="formatRupiah(selectedProduct.price)"></p>
+                        <p class="text-xs text-stone-600 mt-2 leading-relaxed" x-text="selectedProduct.description"></p>
+                    </div>
+
+                    <!-- Catatan Pembeli -->
+                    <div>
+                        <label class="text-xs font-bold text-stone-700 block mb-1.5">Catatan untuk Penjual (Opsional)</label>
+                        <input type="text" x-model="modalNotes" placeholder="Contoh: Sambal dipisah ya bun, jangan terlalu pedas..."
+                               class="w-full h-12 px-3.5 rounded-xl border-2 border-stone-200 text-xs font-medium focus:border-terracotta-500 focus:outline-none">
+                    </div>
+
+                    <!-- Pengatur Jumlah Porsi -->
+                    <div class="flex items-center justify-between bg-stone-50 p-3.5 rounded-2xl border border-stone-200">
+                        <div>
+                            <span class="text-xs font-bold text-stone-700 block">Jumlah Porsi</span>
+                            <span class="text-[11px] text-stone-500" x-text="'Tersedia ' + selectedProduct.daily_stock + ' porsi'"></span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button @click="if(modalQty > 1) modalQty--" class="w-10 h-10 rounded-xl bg-white border border-stone-300 font-extrabold text-lg">-</button>
+                            <span class="font-extrabold text-lg w-6 text-center" x-text="modalQty"></span>
+                            <button @click="if(modalQty < selectedProduct.daily_stock) modalQty++" class="w-10 h-10 rounded-xl bg-terracotta-500 text-white font-extrabold text-lg">+</button>
+                        </div>
+                    </div>
+
+                    <button @click="addToCart()" class="w-full h-13 py-3.5 bg-terracotta-500 hover:bg-terracotta-600 text-white font-extrabold text-sm rounded-2xl shadow-lg">
+                        Tambah ke Keranjang • <span x-text="formatRupiah(selectedProduct.price * modalQty)"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. MODAL KERANJANG & CHECKOUT -->
+        <div x-show="showCartModal" x-cloak class="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+            <div @click.away="showCartModal = false" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[92vh] flex flex-col">
+                <div class="flex items-center justify-between pb-3 border-b border-stone-100 shrink-0">
+                    <div>
+                        <h3 class="font-extrabold text-lg text-stone-900">Keranjang Belanja</h3>
+                        <p class="text-xs font-bold text-terracotta-600" x-text="'Lapak: ' + cart.shop_name"></p>
+                    </div>
+                    <button @click="showCartModal = false" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+                </div>
+
+                <div class="overflow-y-auto py-4 space-y-4 flex-1">
+                    <!-- Item Keranjang -->
+                    <div class="space-y-2.5">
+                        <template x-for="(item, idx) in cart.items" :key="item.product_id">
+                            <div class="flex items-center justify-between bg-stone-50 p-3 rounded-xl border border-stone-200/70">
+                                <div class="min-w-0 pr-2">
+                                    <h4 class="font-bold text-sm text-stone-900 truncate" x-text="item.name"></h4>
+                                    <span class="text-xs font-extrabold text-terracotta-600" x-text="formatRupiah(item.price * item.qty)"></span>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <button @click="updateCartItemQty(idx, -1)" class="w-8 h-8 rounded-lg bg-white border border-stone-300 font-extrabold">-</button>
+                                    <span class="font-extrabold text-sm w-5 text-center" x-text="item.qty"></span>
+                                    <button @click="updateCartItemQty(idx, 1)" class="w-8 h-8 rounded-lg bg-terracotta-500 text-white font-extrabold">+</button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- Metode Pengambilan / Pengantaran -->
+                    <div>
+                        <label class="text-xs font-extrabold text-stone-800 block mb-2">1. Pilih Cara Terima Pesanan</label>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button @click="checkoutForm.delivery_method = 'PICKUP'"
+                                    :class="checkoutForm.delivery_method === 'PICKUP' ? 'border-pandan-600 bg-pandan-50 text-pandan-800' : 'border-stone-200 text-stone-600'"
+                                    class="p-3 rounded-xl border-2 text-left transition">
+                                <span class="text-sm font-extrabold block">🚶 Ambil Sendiri</span>
+                                <span class="text-[11px] font-bold text-pandan-600">Gratis Ongkir</span>
+                            </button>
+                            <button @click="checkoutForm.delivery_method = 'DELIVERY'"
+                                    :class="checkoutForm.delivery_method === 'DELIVERY' ? 'border-pandan-600 bg-pandan-50 text-pandan-800' : 'border-stone-200 text-stone-600'"
+                                    class="p-3 rounded-xl border-2 text-left transition">
+                                <span class="text-sm font-extrabold block">🛵 Antar Kurir</span>
+                                <span class="text-[11px] font-bold text-stone-500">Ongkir Rp 3.000</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Alamat Blok Jika Diantar -->
+                    <div x-show="checkoutForm.delivery_method === 'DELIVERY'">
+                        <label class="text-xs font-bold text-stone-700 block mb-1">Alamat Antar (Perumahan & Blok)</label>
+                        <input type="text" x-model="checkoutForm.address" class="w-full h-11 px-3 rounded-xl border-2 border-stone-200 text-xs font-bold">
+                    </div>
+
+                    <!-- Metode Pembayaran -->
+                    <div>
+                        <label class="text-xs font-extrabold text-stone-800 block mb-2">2. Pilih Cara Bayar</label>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button @click="checkoutForm.payment_method = 'COD'"
+                                    :class="checkoutForm.payment_method === 'COD' ? 'border-terracotta-500 bg-terracotta-50 text-terracotta-800' : 'border-stone-200 text-stone-600'"
+                                    class="p-3 rounded-xl border-2 text-left transition">
+                                <span class="text-sm font-extrabold block">💵 COD / Tunai</span>
+                                <span class="text-[11px]">Bayar pas terima</span>
+                            </button>
+                            <button @click="checkoutForm.payment_method = 'MANUAL_TRANSFER'"
+                                    :class="checkoutForm.payment_method === 'MANUAL_TRANSFER' ? 'border-terracotta-500 bg-terracotta-50 text-terracotta-800' : 'border-stone-200 text-stone-600'"
+                                    class="p-3 rounded-xl border-2 text-left transition">
+                                <span class="text-sm font-extrabold block">📱 QRIS / Transfer</span>
+                                <span class="text-[11px]">Scan QRIS Penjual</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Catatan Tambahan -->
+                    <div>
+                        <label class="text-xs font-bold text-stone-700 block mb-1">Catatan Keseluruhan</label>
+                        <input type="text" x-model="checkoutForm.notes" placeholder="Catatan tambahan untuk dapur..." class="w-full h-11 px-3 rounded-xl border border-stone-200 text-xs">
+                    </div>
+
+                    <!-- Ringkasan Biaya -->
+                    <div class="bg-stone-100 rounded-xl p-3.5 space-y-1.5 text-xs">
+                        <div class="flex justify-between text-stone-600">
+                            <span>Subtotal Makanan</span>
+                            <span class="font-bold" x-text="formatRupiah(cartSubtotal)"></span>
+                        </div>
+                        <div class="flex justify-between text-stone-600">
+                            <span>Ongkir Warga Bukit Tempayan</span>
+                            <span class="font-bold" x-text="deliveryFee === 0 ? 'GRATIS' : formatRupiah(deliveryFee)"></span>
+                        </div>
+                        <div class="flex justify-between text-sm font-extrabold text-stone-900 pt-2 border-t border-stone-200">
+                            <span>Total Pembayaran</span>
+                            <span class="text-terracotta-600" x-text="formatRupiah(cartSubtotal + deliveryFee)"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-stone-100 shrink-0">
+                    <button @click="submitCheckout()" class="w-full h-14 bg-pandan-600 hover:bg-pandan-700 text-white font-extrabold text-sm rounded-2xl shadow-lg flex items-center justify-center gap-2">
+                        <span>🚀 Kirim Pesanan & Notif WA</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. MODAL KONFIRMASI PESANAN & PRATINJAU PESAN WHATSAPP OTOMATIS -->
+        <div x-show="waPreviewOrder !== null" x-cloak class="fixed inset-0 z-50 bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+            <div x-if="waPreviewOrder" class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+                <div class="text-center">
+                    <div class="w-14 h-14 bg-pandan-100 text-pandan-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-2">✅</div>
+                    <h3 class="font-extrabold text-lg text-stone-900">Pesanan Terkirim!</h3>
+                    <p class="text-xs text-stone-500 mt-0.5">Stok otomatis berkurang & notifikasi WA terkirim ke penjual.</p>
+                </div>
+
+                <!-- Simulasi Bubble Chat WhatsApp Otomatis -->
+                <div class="bg-[#E5DDD5] p-3.5 rounded-2xl border border-stone-300">
+                    <div class="flex items-center gap-1.5 text-[11px] font-bold text-stone-600 mb-2">
+                        <span class="w-2 h-2 rounded-full bg-pandan-500"></span>
+                        <span>Simulasi Pesan Otomatis ke WA Penjual:</span>
+                    </div>
+                    <div class="bg-[#DCF8C6] text-stone-800 p-3 rounded-xl rounded-tl-none shadow-xs text-xs font-mono leading-relaxed whitespace-pre-line" x-text="generateWaMessage(waPreviewOrder)"></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button @click="waPreviewOrder = null; buyerTab = 'orders'" class="h-12 bg-stone-900 text-white font-extrabold text-xs rounded-xl">
+                        Pantau Pesanan
+                    </button>
+                    <button @click="waPreviewOrder = null; switchMode('seller')" class="h-12 bg-pandan-600 text-white font-extrabold text-xs rounded-xl">
+                        Cek di Mode Penjual →
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. MODAL TAMBAH MENU BARU (PENJUAL) -->
+        <div x-show="showAddMenuModal" x-cloak class="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+            <div @click.away="showAddMenuModal = false" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-extrabold text-lg text-stone-900">Tambah Menu Baru</h3>
+                    <button @click="showAddMenuModal = false" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+                </div>
+
+                <div class="space-y-3">
+                    <div>
+                        <label class="text-xs font-bold text-stone-700 block mb-1">Nama Masakan / Cemilan</label>
+                        <input type="text" x-model="newMenu.name" placeholder="Misal: Ayam Bakar Taliwang + Lalapan" class="w-full h-11 px-3.5 rounded-xl border-2 border-stone-200 text-sm font-bold">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-xs font-bold text-stone-700 block mb-1">Harga (Rp)</label>
+                            <input type="number" x-model.number="newMenu.price" placeholder="15000" class="w-full h-11 px-3.5 rounded-xl border-2 border-stone-200 text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-stone-700 block mb-1">Stok Porsi Hari Ini</label>
+                            <input type="number" x-model.number="newMenu.daily_stock" placeholder="10" class="w-full h-11 px-3.5 rounded-xl border-2 border-stone-200 text-sm font-bold">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-xs font-bold text-stone-700 block mb-1">Kategori</label>
+                            <select x-model="newMenu.category_id" class="w-full h-11 px-3 rounded-xl border-2 border-stone-200 text-xs font-bold bg-white">
+                                <option value="lauk">Lauk Matang</option>
+                                <option value="cemilan">Kue & Cemilan</option>
+                                <option value="minuman">Minuman Segar</option>
+                                <option value="frozen">Frozen Food</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-stone-700 block mb-1">Status Ketersediaan</label>
+                            <select x-model="newMenu.order_type" class="w-full h-11 px-3 rounded-xl border-2 border-stone-200 text-xs font-bold bg-white">
+                                <option value="READY">Ready Sekarang</option>
+                                <option value="PRE_ORDER">PO Jam 12:00</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-bold text-stone-700 block mb-1">Deskripsi Singkat</label>
+                        <textarea x-model="newMenu.description" rows="2" placeholder="Ceritakan kelezatan masakan bunda..." class="w-full p-3 rounded-xl border-2 border-stone-200 text-xs"></textarea>
+                    </div>
+                </div>
+
+                <button @click="saveNewMenu()" class="w-full h-12 bg-terracotta-500 hover:bg-terracotta-600 text-white font-extrabold text-sm rounded-xl shadow">
+                    Posting ke Katalog Warga
+                </button>
+            </div>
+        </div>
+
+        <!-- 6. MODAL QRIS & REKENING TOKO (PENJUAL) -->
+        <div x-show="showQrisModal" x-cloak class="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div @click.away="showQrisModal = false" class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 text-center shadow-2xl">
+                <h3 class="font-extrabold text-lg text-stone-900">QRIS & Rekening Lapak</h3>
+                <p class="text-xs text-stone-500">Ditampilkan ke pembeli yang memilih metode bayar QRIS/Transfer</p>
+                
+                <div class="bg-stone-50 p-4 rounded-2xl border-2 border-dashed border-stone-300">
+                    <!-- Placeholder SVG QRIS -->
+                    <div class="w-36 h-36 mx-auto bg-white p-2 rounded-xl border border-stone-200 flex items-center justify-center">
+                        <svg class="w-full h-full text-stone-800" viewBox="0 0 100 100" fill="currentColor">
+                            <rect x="10" y="10" width="25" height="25" fill="none" stroke="currentColor" stroke-width="5"/>
+                            <rect x="17" y="17" width="11" height="11"/>
+                            <rect x="65" y="10" width="25" height="25" fill="none" stroke="currentColor" stroke-width="5"/>
+                            <rect x="72" y="17" width="11" height="11"/>
+                            <rect x="10" y="65" width="25" height="25" fill="none" stroke="currentColor" stroke-width="5"/>
+                            <rect x="17" y="72" width="11" height="11"/>
+                            <rect x="45" y="15" width="10" height="10"/>
+                            <rect x="45" y="45" width="15" height="15"/>
+                            <rect x="68" y="48" width="12" height="12"/>
+                            <rect x="45" y="70" width="10" height="20"/>
+                            <rect x="70" y="70" width="20" height="10"/>
+                        </svg>
+                    </div>
+                    <p class="font-extrabold text-xs text-stone-800 mt-2">QRIS: DAPUR MAMA RINA BATAM</p>
+                </div>
+
+                <div class="text-left">
+                    <label class="text-xs font-bold text-stone-700 block mb-1">Info Rekening Bank</label>
+                    <input type="text" x-model="sellerShop.bank_info" class="w-full h-11 px-3 rounded-xl border border-stone-300 text-xs font-bold">
+                </div>
+
+                <button @click="showQrisModal = false; showToast('💳', 'Info pembayaran lapak disimpan!')" class="w-full h-11 bg-pandan-600 text-white font-extrabold text-xs rounded-xl">
+                    Tutup & Simpan
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ==================== ALPINE.JS STATE & LOGIC ==================== -->
+    <script>
+        function dapurApp() {
+            return {
+                roleMode: 'buyer', // 'buyer' | 'seller'
+                buyerTab: 'home',  // 'home' | 'orders'
+                sellerTab: 'orders', // 'orders' | 'menu'
+
+                // Data Profil Warga Aktif
+                userProfile: {
+                    name: 'Bunda Sari',
+                    housing: 'Perum. Bumi Agung',
+                    block: 'Blok C2 No. 14'
+                },
+
+                housingComplexes: [
+                    'Perum. Bumi Agung',
+                    'Perum. Taman Lestari',
+                    'Bukit Tempayan Permai',
+                    'Perum. Villa Mukakuning',
+                    'Kavling Bukit Tempayan'
+                ],
+
+                // Info Lapak Penjual yang sedang disimulasikan (Shop ID = 1)
+                sellerShop: {
+                    id: 1,
+                    shop_name: 'Dapur Mama Rina',
+                    location: 'Bumi Agung Blok C2',
+                    is_open: true,
+                    bank_info: 'BCA 821044921 a.n. Rina Marlina'
+                },
+
+                categories: [
+                    { id: 'all', name: 'Semua', icon: '🍽️' },
+                    { id: 'lauk', name: 'Lauk Matang', icon: '🍛' },
+                    { id: 'cemilan', name: 'Kue & Cemilan', icon: '🥟' },
+                    { id: 'minuman', name: 'Minuman Segar', icon: '🥤' },
+                    { id: 'frozen', name: 'Frozen Food', icon: '❄️' },
+                    { id: 'jasa', name: 'Jasa Warga', icon: '🧺' }
+                ],
+
+                selectedCategory: 'all',
+                searchQuery: '',
+
+                // Katalog Produk Warga Bukit Tempayan
+                products: [
+                    {
+                        id: 101,
+                        shop_id: 1,
+                        shop_name: 'Dapur Mama Rina',
+                        shop_location: 'Bumi Agung Blok C2',
+                        category_id: 'lauk',
+                        name: 'Rendang Daging Sapi Empuk + Sambal Ijo',
+                        description: 'Masak pagi ini pakai santan kelapa segar. Daging empuk bumbu meresap, pas untuk lauk makan siang keluarga.',
+                        price: 22000,
+                        daily_stock: 6,
+                        order_type: 'READY',
+                        ready_time: 'Ready Sekarang',
+                        image_url: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=600&q=80'
+                    },
+                    {
+                        id: 102,
+                        shop_id: 2,
+                        shop_name: 'Pempek Cek Ayu',
+                        shop_location: 'Taman Lestari Blok D1',
+                        category_id: 'cemilan',
+                        name: 'Pempek Kapal Selam & Lenjer Cuko Kental',
+                        description: 'Ikan tenggiri asli Batam, cuko gula batok pedas manis mantap. Sudah termasuk timun dan ebi.',
+                        price: 15000,
+                        daily_stock: 9,
+                        order_type: 'READY',
+                        ready_time: 'Ready Sekarang',
+                        image_url: 'https://images.unsplash.com/photo-1626804475297-41608ea09aeb?auto=format&fit=crop&w=600&q=80'
+                    },
+                    {
+                        id: 103,
+                        shop_id: 1,
+                        shop_name: 'Dapur Mama Rina',
+                        shop_location: 'Bumi Agung Blok C2',
+                        category_id: 'cemilan',
+                        name: 'Risol Mayo Smoked Beef Lumer (Isi 4)',
+                        description: 'Kulit lembut renyah di luar, isian mayones gurih, telur rebus, dan daging asap. Digoreng hangat saat dipesan.',
+                        price: 12000,
+                        daily_stock: 8,
+                        order_type: 'PRE_ORDER',
+                        ready_time: 'Ready Jam 15:00',
+                        image_url: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=600&q=80'
+                    },
+                    {
+                        id: 104,
+                        shop_id: 3,
+                        shop_name: 'Kedai Es Buk Dewi',
+                        shop_location: 'Bukit Tempayan Permai',
+                        category_id: 'minuman',
+                        name: 'Es Teler Alpukat Nangka Creamy',
+                        description: 'Alpukat mentega pilihan, nangka harum, kelapa muda, dan kuah susu kental manis segar untuk siang panas Batam.',
+                        price: 10000,
+                        daily_stock: 12,
+                        order_type: 'READY',
+                        ready_time: 'Ready Sekarang',
+                        image_url: 'https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=600&q=80'
+                    },
+                    {
+                        id: 105,
+                        shop_id: 1,
+                        shop_name: 'Dapur Mama Rina',
+                        shop_location: 'Bumi Agung Blok C2',
+                        category_id: 'frozen',
+                        name: 'Otak-Otak Ikan Tenggiri Frozen (Isi 10)',
+                        description: 'Tinggal bakar di teflon atau airfryer. Tanpa pengawet, aman untuk bekal sekolah anak.',
+                        price: 25000,
+                        daily_stock: 0, // Contoh stok habis agar bisa demo tombol "Jual Lagi" di mode penjual
+                        order_type: 'READY',
+                        ready_time: 'Ready Sekarang',
+                        image_url: 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=600&q=80'
+                    }
+                ],
+
+                // Keranjang Belanja (Single-Shop Constraint)
+                cart: {
+                    shop_id: null,
+                    shop_name: '',
+                    items: []
+                },
+
+                checkoutForm: {
+                    delivery_method: 'PICKUP',
+                    payment_method: 'COD',
+                    address: '',
+                    notes: ''
+                },
+
+                // Daftar Pesanan (Shared antara Pembeli & Penjual untuk demonstrasi real-time)
+                orders: [
+                    {
+                        id: 5001,
+                        order_code: 'BT-1911-001',
+                        time: '11:20 WIB',
+                        buyer_name: 'Ibu Lestari',
+                        shop_id: 1,
+                        shop_name: 'Dapur Mama Rina',
+                        delivery_method: 'PICKUP',
+                        delivery_address: 'Perum. Bumi Agung Blok A5 No. 3',
+                        delivery_fee: 0,
+                        payment_method: 'COD',
+                        total_amount: 44000,
+                        notes: 'Sambal ijonya agak banyak ya mak',
+                        status: 'PENDING',
+                        items: [
+                            { product_id: 101, name: 'Rendang Daging Sapi Empuk + Sambal Ijo', qty: 2, price: 22000 }
+                        ]
+                    }
+                ],
+
+                // State Modals & Forms
+                showLocationModal: false,
+                selectedProduct: null,
+                modalQty: 1,
+                modalNotes: '',
+                showCartModal: false,
+                waPreviewOrder: null,
+                showAddMenuModal: false,
+                showQrisModal: false,
+
+                newMenu: {
+                    name: '',
+                    price: 15000,
+                    daily_stock: 10,
+                    category_id: 'lauk',
+                    order_type: 'READY',
+                    description: ''
+                },
+
+                toast: {
+                    show: false,
+                    icon: '✅',
+                    message: ''
+                },
+
+                initApp() {
+                    this.checkoutForm.address = this.userProfile.housing + ' ' + this.userProfile.block;
+                },
+
+                // Computed Properties
+                get filteredProducts() {
+                    return this.products.filter(p => {
+                        const matchCat = this.selectedCategory === 'all' || p.category_id === this.selectedCategory;
+                        const q = this.searchQuery.toLowerCase();
+                        const matchSearch = p.name.toLowerCase().includes(q) || 
+                                            p.shop_name.toLowerCase().includes(q) ||
+                                            p.shop_location.toLowerCase().includes(q);
+                        return matchCat && matchSearch;
+                    });
+                },
+
+                get sellerProducts() {
+                    return this.products.filter(p => p.shop_id === this.sellerShop.id);
+                },
+
+                get sellerOrders() {
+                    return this.orders.filter(o => o.shop_id === this.sellerShop.id);
+                },
+
+                get pendingSellerOrdersCount() {
+                    return this.sellerOrders.filter(o => o.status === 'PENDING' || o.status === 'PREPARING').length;
+                },
+
+                get activeBuyerOrdersCount() {
+                    return this.orders.filter(o => o.status !== 'COMPLETED').length;
+                },
+
+                get sellerDailyRevenue() {
+                    return this.sellerOrders.reduce((sum, o) => sum + o.total_amount, 0);
+                },
+
+                get cartTotalQty() {
+                    return this.cart.items.reduce((sum, item) => sum + item.qty, 0);
+                },
+
+                get cartSubtotal() {
+                    return this.cart.items.reduce((sum, item) => sum + (item.price * item.qty), 0);
+                },
+
+                get deliveryFee() {
+                    return this.checkoutForm.delivery_method === 'DELIVERY' ? 3000 : 0;
+                },
+
+                // Helper Methods
+                isProductShopOpen(product) {
+                    if (product.shop_id === this.sellerShop.id) {
+                        return this.sellerShop.is_open;
+                    }
+                    return true;
+                },
+
+                formatRupiah(angka) {
+                    return 'Rp ' + Number(angka).toLocaleString('id-ID');
+                },
+
+                showToast(icon, message) {
+                    this.toast = { show: true, icon, message };
+                    setTimeout(() => { this.toast.show = false; }, 3200);
+                },
+
+                switchMode(mode) {
+                    this.roleMode = mode;
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                },
+
+                openProductModal(product) {
+                    if (product.daily_stock === 0 || !this.isProductShopOpen(product)) return;
+                    this.selectedProduct = product;
+                    this.modalQty = 1;
+                    this.modalNotes = '';
+                },
+
+                addToCart() {
+                    const p = this.selectedProduct;
+                    if (!p) return;
+
+                    // Aturan Single-Shop Checkout sesuai ARCHITECTURE.md
+                    if (this.cart.shop_id !== null && this.cart.shop_id !== p.shop_id) {
+                        this.cart = { shop_id: p.shop_id, shop_name: p.shop_name, items: [] };
+                        this.showToast('🔄', 'Keranjang diganti ke lapak ' + p.shop_name);
+                    }
+
+                    this.cart.shop_id = p.shop_id;
+                    this.cart.shop_name = p.shop_name;
+
+                    const existingIndex = this.cart.items.findIndex(i => i.product_id === p.id);
+                    if (existingIndex > -1) {
+                        const newQty = Math.min(p.daily_stock, this.cart.items[existingIndex].qty + this.modalQty);
+                        this.cart.items[existingIndex].qty = newQty;
+                    } else {
+                        this.cart.items.push({
+                            product_id: p.id,
+                            name: p.name,
+                            price: p.price,
+                            qty: this.modalQty,
+                            max_stock: p.daily_stock
+                        });
+                    }
+
+                    if (this.modalNotes.trim() !== '') {
+                        this.checkoutForm.notes = this.modalNotes.trim();
+                    }
+
+                    this.checkoutForm.address = this.userProfile.housing + ' ' + this.userProfile.block;
+                    this.selectedProduct = null;
+                    this.showToast('🛍️', 'Masuk keranjang: ' + p.name);
+                },
+
+                updateCartItemQty(index, delta) {
+                    const item = this.cart.items[index];
+                    const nextQty = item.qty + delta;
+                    if (nextQty <= 0) {
+                        this.cart.items.splice(index, 1);
+                        if (this.cart.items.length === 0) {
+                            this.cart.shop_id = null;
+                            this.cart.shop_name = '';
+                            this.showCartModal = false;
+                        }
+                    } else if (nextQty <= item.max_stock) {
+                        item.qty = nextQty;
+                    }
+                },
+
+                submitCheckout() {
+                    if (this.cart.items.length === 0) return;
+
+                    // 1. Kurangi stok produk secara atomic/real-time
+                    this.cart.items.forEach(cartItem => {
+                        const prod = this.products.find(p => p.id === cartItem.product_id);
+                        if (prod) {
+                            prod.daily_stock = Math.max(0, prod.daily_stock - cartItem.qty);
+                        }
+                    });
+
+                    // 2. Buat record Order baru
+                    const orderNumber = String(this.orders.length + 1).padStart(3, '0');
+                    const now = new Date();
+                    const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' WIB';
+
+                    const newOrder = {
+                        id: Date.now(),
+                        order_code: 'BT-1911-' + orderNumber,
+                        time: timeStr,
+                        buyer_name: this.userProfile.name,
+                        shop_id: this.cart.shop_id,
+                        shop_name: this.cart.shop_name,
+                        delivery_method: this.checkoutForm.delivery_method,
+                        delivery_address: this.checkoutForm.delivery_method === 'PICKUP' 
+                            ? 'Ambil di Rumah Penjual (' + this.userProfile.housing + ')' 
+                            : this.checkoutForm.address,
+                        delivery_fee: this.deliveryFee,
+                        payment_method: this.checkoutForm.payment_method,
+                        total_amount: this.cartSubtotal + this.deliveryFee,
+                        notes: this.checkoutForm.notes,
+                        status: 'PENDING',
+                        items: JSON.parse(JSON.stringify(this.cart.items))
+                    };
+
+                    this.orders.unshift(newOrder);
+
+                    // 3. Reset Keranjang & Tampilkan Simulasi Pesan WA Otomatis
+                    this.cart = { shop_id: null, shop_name: '', items: [] };
+                    this.checkoutForm.notes = '';
+                    this.showCartModal = false;
+                    this.waPreviewOrder = newOrder;
+                },
+
+                generateWaMessage(order) {
+                    const itemsText = order.items.map(i => `• ${i.qty}x ${i.name} (${this.formatRupiah(i.price * i.qty)})`).join('\n');
+                    const metode = order.delivery_method === 'PICKUP' ? 'Ambil Sendiri di Lapak' : `Antar ke ${order.delivery_address}`;
+                    const catatan = order.notes ? `\nCatatan: _"${order.notes}"_` : '';
+                    
+                    return `*PESANAN BARU - DAPUR TEMPAYAN* 🍲\nNo. Order: *${order.order_code}*\nPemesan: *${order.buyer_name}*\n\n*Rincian Menu:*\n${itemsText}\n\nPengiriman: ${metode}\nPembayaran: *${order.payment_method}*\nTotal Bayar: *${this.formatRupiah(order.total_amount)}*${catatan}\n\nMohon segera dikonfirmasi ya Bun 🙏`;
+                },
+
+                openWaPreview(order) {
+                    this.waPreviewOrder = order;
+                },
+
+                // Seller Actions
+                toggleShopOpen() {
+                    this.sellerShop.is_open = !this.sellerShop.is_open;
+                    this.showToast(
+                        this.sellerShop.is_open ? '🟢' : '🔴',
+                        this.sellerShop.is_open ? 'Lapak BUKA! Warga bisa mulai pesan.' : 'Lapak TUTUP sementara.'
+                    );
+                },
+
+                updateOrderStatus(orderId, newStatus) {
+                    const order = this.orders.find(o => o.id === orderId);
+                    if (order) {
+                        order.status = newStatus;
+                        const statusMsg = {
+                            'PREPARING': '👩‍🍳 Pesanan diterima & mulai dimasak!',
+                            'READY_OR_DELIVERING': '🔔 Notif WA dikirim ke pembeli: Pesanan Siap!',
+                            'COMPLETED': '✅ Alhamdulillah, pesanan selesai!'
+                        };
+                        this.showToast('📢', statusMsg[newStatus] || 'Status diperbarui');
+                    }
+                },
+
+                adjustProductStock(productId, delta) {
+                    const prod = this.products.find(p => p.id === productId);
+                    if (prod) {
+                        prod.daily_stock = Math.max(0, prod.daily_stock + delta);
+                    }
+                },
+
+                relistProductToday(productId) {
+                    const prod = this.products.find(p => p.id === productId);
+                    if (prod) {
+                        prod.daily_stock = 10;
+                        this.showToast('🔄', prod.name + ' aktif kembali (10 porsi)!');
+                    }
+                },
+
+                saveNewMenu() {
+                    if (!this.newMenu.name.trim()) {
+                        this.showToast('⚠️', 'Nama masakan wajib diisi ya Bun!');
+                        return;
+                    }
+
+                    const fallbackImages = {
+                        lauk: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=600&q=80',
+                        cemilan: 'https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=600&q=80',
+                        minuman: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80',
+                        frozen: 'https://images.unsplash.com/photo-1625938145744-e380515399bf?auto=format&fit=crop&w=600&q=80'
+                    };
+
+                    this.products.unshift({
+                        id: Date.now(),
+                        shop_id: this.sellerShop.id,
+                        shop_name: this.sellerShop.shop_name,
+                        shop_location: this.sellerShop.location,
+                        category_id: this.newMenu.category_id,
+                        name: this.newMenu.name,
+                        description: this.newMenu.description || 'Masakan rumahan segar buatan warga Bukit Tempayan.',
+                        price: this.newMenu.price || 15000,
+                        daily_stock: this.newMenu.daily_stock || 10,
+                        order_type: this.newMenu.order_type,
+                        ready_time: this.newMenu.order_type === 'READY' ? 'Ready Sekarang' : 'PO Jam 12:00',
+                        image_url: fallbackImages[this.newMenu.category_id] || fallbackImages.lauk
+                    });
+
+                    this.newMenu = { name: '', price: 15000, daily_stock: 10, category_id: 'lauk', order_type: 'READY', description: '' };
+                    this.showAddMenuModal = false;
+                    this.showToast('🎉', 'Menu baru berhasil diposting ke katalog!');
+                },
+
+                getStatusLabel(status) {
+                    const labels = {
+                        'PENDING': '⏳ Menunggu Konfirmasi',
+                        'PREPARING': '👩‍🍳 Sedang Dimasak',
+                        'READY_OR_DELIVERING': '🛵 Siap Diambil / Diantar',
+                        'COMPLETED': '✅ Selesai'
+                    };
+                    return labels[status] || status;
+                },
+
+                getStatusBadgeClass(status) {
+                    const classes = {
+                        'PENDING': 'bg-amber-100 text-amber-800',
+                        'PREPARING': 'bg-orange-100 text-terracotta-700',
+                        'READY_OR_DELIVERING': 'bg-blue-100 text-blue-800',
+                        'COMPLETED': 'bg-pandan-100 text-pandan-700'
+                    };
+                    return classes[status] || 'bg-stone-100 text-stone-700';
+                }
+            }
+        }
+    </script>
+</body>
+</html>

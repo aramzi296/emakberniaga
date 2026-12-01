@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Dapur Bukit Tempayan",
+  "short_name": "Dapur Tempayan",
+  "description": "Katalog dan pesanan masakan rumahan warga Bukit Tempayan.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#faf7f2",
+  "background_color": "#faf7f2",
+  "icons": [
+    { "src": "icons/dapur-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/dapur-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/dapur-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
