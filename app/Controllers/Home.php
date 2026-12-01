@@ -11,8 +11,9 @@ class Home extends BaseController
     {
         return $this->response
             ->setStatusCode(200)
-            ->setHeader('Content-Type', 'text/plain; charset=UTF-8')
-            ->setBody('Selamat Datang di Emak emak sebatam. ini pesan dari API');
+            ->setJSON([
+                'message' => 'Selamat Datang di Emak emak sebatam. ini pesan dari API',
+            ]);
     }
 
     public function index(): \CodeIgniter\HTTP\ResponseInterface
